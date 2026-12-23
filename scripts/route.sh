@@ -10,6 +10,7 @@ ACTIONS_BOT='github-actions[bot]'
 M_SELF_REVIEW='<!-- devflow:self-review -->'
 M_CI_FIX='<!-- devflow:ci-fix -->'
 M_CI_LIMIT='<!-- devflow:ci-limit -->'
+M_NO_TOKEN='<!-- devflow:no-token -->'
 
 issue_action='' issues='[]' pr_action='' prs='[]'
 flaky_run='' run_id='' comment_id='' review_id=''
@@ -331,6 +332,19 @@ on_pr_merged() {
   fi
 }
 
+# Claudeを起動する作業があるのにシークレットが未登録なら、登録方法を案内して止める
+check_token() {
+  if [ -z "$issue_action$pr_action$flaky_run" ] || [ "${HAS_CLAUDE_TOKEN:-}" != false ]; then return; fi
+  log "CLAUDE_CODE_OAUTH_TOKEN が未登録のため、Claudeを起動しない"
+  local n
+  for n in $(jq -rn --argjson a "$issues" --argjson b "$prs" '$a + $b | unique | .[]'); do
+    gh issue comment "$n" -R "$REPO" --body "$MENTION このリポジトリにシークレット \`CLAUDE_CODE_OAUTH_TOKEN\` が登録されていないため、Claudeを起動できませんでした。手元で \`claude setup-token\` を実行してトークンを発行し、\`gh secret set CLAUDE_CODE_OAUTH_TOKEN -R $REPO\` で登録してください。登録したら、もう一度コメントするなどして作業を始めてください。
+
+$M_NO_TOKEN" || log "コメントに失敗: #$n"
+  done
+  issue_action='' issues='[]' pr_action='' prs='[]' flaky_run=''
+}
+
 # きっかけの対象に 👀 を付けて、受け付けたことを知らせる（失敗しても続ける）
 react() {
   gh api -X POST "repos/$REPO/$1/reactions" -f content=eyes --silent >/dev/null || log "リアクションに失敗: $1"
@@ -377,5 +391,6 @@ case "$GITHUB_EVENT_NAME" in
   push) log "push は非対応。setup.sh install で呼び出し用ファイルを更新する（pull_request の closed を受け取る）" ;;
   *) log "対象外のイベント: $GITHUB_EVENT_NAME" ;;
 esac
+check_token
 acknowledge
 emit
