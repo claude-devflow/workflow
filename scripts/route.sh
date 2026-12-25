@@ -109,10 +109,18 @@ count_markers() {
     '[.[] | select((.user as $u | any($bots[]; . == $u) or .user == $ab) and (.body | contains($m)) and .at > $since)] | length'
 }
 
+# 自作のGitHub Appがあればそのトークンで行う（github.token では Ready にできないPRがある）
+# 失敗しても判定は続ける（Draftのまま残るので、人間が手で Ready にできる）
 mark_ready() {
   log "PR #$1 をレビュー可能にする"
-  gh pr ready "$1" -R "$REPO"
-  if [ -n "$REVIEWERS" ]; then gh pr edit "$1" -R "$REPO" --add-reviewer "$REVIEWERS"; fi
+  if ! GH_TOKEN="${APP_TOKEN:-$GH_TOKEN}" gh pr ready "$1" -R "$REPO"; then
+    echo "::warning::PR #$1 をレビュー可能にできなかった。手で Ready for review にする"
+    return 0
+  fi
+  if [ -n "$REVIEWERS" ]; then
+    GH_TOKEN="${APP_TOKEN:-$GH_TOKEN}" gh pr edit "$1" -R "$REPO" --add-reviewer "$REVIEWERS" ||
+      echo "::warning::PR #$1 にレビュアーを指定できなかった"
+  fi
 }
 
 on_issue_opened() {
