@@ -147,7 +147,8 @@ on_issue_comment() {
         # 人間のPRは、@claude と話しかけられたときだけ返信する（pushはしない）
         pr_action=pr_reply
       else
-        return
+        # 直前の mentions_claude の終了コード（1）を返すと set -e で route が落ちるので、0 を明示する
+        return 0
       fi
     fi
     prs=$(to_json "$n")
