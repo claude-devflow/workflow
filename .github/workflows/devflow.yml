@@ -567,6 +567,7 @@ jobs:
       issues: write
       pull-requests: write
       actions: read
+      contents: read
     env:
       GH_TOKEN: ${{ github.token }}
       MENTION: ${{ needs.route.outputs.mention }}
