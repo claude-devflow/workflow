@@ -309,8 +309,16 @@ on_pr_merged() {
           break
         fi
       done
-    done < <(gh issue list -R "$REPO" --state open --limit 200 --json number,body,author \
-      --jq '.[] | select((.author.login | test("claude")) and (.body | contains("devflow:after"))) | [.number, (.body | @base64)] | @tsv')
+    # gh は bot のログインを app/<slug> で返すので、<slug>[bot] とあわせて正規化して照合する
+    done < <(gh issue list -R "$REPO" --state open --limit 200 --json number,body,author |
+      jq -r --argjson bots "$BOTS" '
+        def is_bot_login: startswith("app/") or endswith("[bot]");
+        def slug: ltrimstr("app/") | rtrimstr("[bot]");
+        ($bots | map(slug)) as $s
+        | .[]
+        | select(.author.login | is_bot_login and (slug as $u | any($s[]; . == $u)))
+        | select(.body | contains("devflow:after"))
+        | [.number, (.body | @base64)] | @tsv')
   fi
   if [ ${#targets[@]} -gt 0 ]; then
     issue_action=plan
