@@ -47,7 +47,7 @@ flowchart TD
 
 **改善Issueの起票用トークン**：アプリ側のClaudeはそのアプリのリポジトリ用の権限で動くため、`claude-devflow/workflow` にはそのままではIssueを立てられない可能性が高い。`workflow` へのIssue作成だけを許可したfine-grained PATを、各アプリにシークレットとして渡す。漏れてもできるのは公開リポジトリへのIssue作成だけなので、リスクは小さい。実際に必要かどうかは段階1の実装で検証する。
 
-**自作のGitHub App**：変数 `DEVFLOW_APP_ID` があるリポジトリでは、共通ワークフローが `actions/create-github-app-token` でトークンを発行し（`app-id` は `DEVFLOW_APP_ID`、`private-key` はシークレット `DEVFLOW_APP_PRIVATE_KEY`）、claude-code-action の `github_token` に渡す。トークンの対象は実行中のリポジトリだけに絞る。Claudeのコメント・PR・起票は自作のAppのbot（`<slug>[bot]`）になり、Claudeが起票したIssueの判定やレビューのスレッドの判定では、そのbotと `claude[bot]` の両方をClaudeとみなす（切り替え前のものも引き続き扱える）。`DEVFLOW_APP_ID` がないリポジトリでは、今までどおり公式のClaude GitHub Appを使う。呼び出し用ファイルは `DEVFLOW_APP_PRIVATE_KEY` を共通ワークフローに渡す（未登録なら空で渡り、公式のAppを使う）。自作のAppには、公式のAppと同じ権限（Contents・Issues・Pull requests・Workflowsの書き込みなど）を与えて、対象のリポジトリにインストールしておく。
+**自作のGitHub App**：変数 `DEVFLOW_APP_ID` があるリポジトリでは、共通ワークフローが `actions/create-github-app-token` でトークンを発行し（`app-id` は `DEVFLOW_APP_ID`、`private-key` はシークレット `DEVFLOW_APP_PRIVATE_KEY`）、claude-code-action の `github_token` に渡す。トークンの対象は実行中のリポジトリだけに絞る。Claudeのコメント・PR・起票は自作のAppのbot（`<slug>[bot]`）になり、Claudeが起票したIssueの判定やレビューのスレッドの判定では、そのbotと `claude[bot]` の両方をClaudeとみなす（切り替え前のものも引き続き扱える）。`DEVFLOW_APP_ID` がないリポジトリでは、今までどおり公式のClaude GitHub Appを使う。呼び出し用ファイルは `DEVFLOW_APP_PRIVATE_KEY` を共通ワークフローに渡す（未登録なら空で渡り、公式のAppを使う）。`DEVFLOW_APP_ID` があるのに秘密鍵が渡らない（呼び出し用ファイルが古い、シークレットが未登録など）と、トークンの発行が失敗して全イベントの処理が止まる。黙って公式のAppに戻ると、botの判定が食い違って原因に気づきにくいため、あえて止める。自作のAppには、公式のAppと同じ権限（Contents・Issues・Pull requests・Workflowsの書き込みなど）を与えて、対象のリポジトリにインストールしておく。
 
 ## Issueのフロー
 

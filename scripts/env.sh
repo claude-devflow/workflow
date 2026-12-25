@@ -25,6 +25,8 @@ fallback() { case $1 in plan) echo best ;; *) echo sonnet ;; esac; }
   echo "ARGS_TRIAGE=--model $(jq -r .models.triage <<<"$CFG") --max-turns 3 --disallowedTools $tools"
   # claude-code-action を起動してよいbot。自作のGitHub Appのbotが起票したIssueでも動くようにする
   echo "ALLOWED_BOTS=claude${APP_SLUG:+,$APP_SLUG}"
+  # prompt.sh でClaudeが起票したIssueかどうかを判定するのに使う
+  echo "DEVFLOW_APP_SLUG=${APP_SLUG:-}"
   echo "DEVFLOW_DIR=$dir"
   echo "DEFAULT_BRANCH=$(jq -r .default_branch <<<"$CFG")"
   echo "DEVFLOW_ISSUE_LIMIT=$(jq -r .issue_limit <<<"$CFG")"
