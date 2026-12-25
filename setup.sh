@@ -8,7 +8,8 @@
 #     --ref は呼び出す共通ワークフローのバージョン（既定 v1。sandbox では main）
 #   setup.sh rotate-token [--secret <claude|issue|all>] [<owner> ...]
 #     トークンを、フローを導入済みの全リポジトリで差し替える。
-#     --secret の既定は claude（CLAUDE_CODE_OAUTH_TOKEN）。issue は DEVFLOW_ISSUE_TOKEN（claude-devflow/workflow は除く）、all は両方
+#     --secret は claude（CLAUDE_CODE_OAUTH_TOKEN）、issue（DEVFLOW_ISSUE_TOKEN。claude-devflow/workflow は除く）、all（両方）。
+#     省略すると端末で選ぶ（端末がなければ claude）
 #     owner の既定は、ログイン中のアカウントと claude-devflow
 #
 # トークンは環境変数 CLAUDE_CODE_OAUTH_TOKEN / DEVFLOW_ISSUE_TOKEN で渡すか、実行中に入力する。
@@ -90,10 +91,27 @@ install() {
 }
 
 rotate_token() {
-  local which=claude owners=() names=() owner repo name
+  local which='' owners=() names=() owner repo name choice
   if [ "${1:-}" = --secret ]; then
     which=${2:?--secret の値が必要（claude / issue / all）}
     shift 2
+  elif { : </dev/tty; } 2>/dev/null; then
+    # 指定がなく端末があれば選ばせる（Enter だけなら従来どおり claude）
+    {
+      echo "差し替えるトークンを選んでください:"
+      echo "  1) CLAUDE_CODE_OAUTH_TOKEN（既定）"
+      echo "  2) DEVFLOW_ISSUE_TOKEN"
+      echo "  3) 両方"
+    } >&2
+    read -rp "番号 [1]: " choice </dev/tty
+    case "${choice:-1}" in
+      1) which=claude ;;
+      2) which=issue ;;
+      3) which=all ;;
+      *) die "1〜3 で選んでください: $choice" ;;
+    esac
+  else
+    which=claude
   fi
   case "$which" in
     claude) names=(CLAUDE_CODE_OAUTH_TOKEN) ;;
@@ -131,5 +149,5 @@ case "$cmd" in
     install "$repo" "$ref"
     ;;
   rotate-token) rotate_token "$@" ;;
-  *) sed -n '2,15p' "$0" 2>/dev/null || true; die "サブコマンドを指定してください（install / rotate-token）" ;;
+  *) sed -n '2,16p' "$0" 2>/dev/null || true; die "サブコマンドを指定してください（install / rotate-token）" ;;
 esac

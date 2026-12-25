@@ -14,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/claude-devflow/workflow/main/setup.
 | コマンド | 内容 |
 | --- | --- |
 | `setup.sh install <owner/repo> [--ref <ref>]` | シークレットの登録（登録済みならそのまま）、マージコミットの有効化、呼び出し用ファイルの同期（差分があればPR） |
-| `setup.sh rotate-token [--secret <claude|issue|all>] [<owner> ...]` | トークンを、フローを導入済みの全リポジトリで差し替える。既定は `CLAUDE_CODE_OAUTH_TOKEN`、`issue` は `DEVFLOW_ISSUE_TOKEN`、`all` は両方 |
+| `setup.sh rotate-token [--secret <claude|issue|all>] [<owner> ...]` | トークンを、フローを導入済みの全リポジトリで差し替える。`claude` は `CLAUDE_CODE_OAUTH_TOKEN`、`issue` は `DEVFLOW_ISSUE_TOKEN`、`all` は両方。省略すると端末で選ぶ（端末がなければ `claude`） |
 
 ## イベントと工程
 
