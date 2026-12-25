@@ -208,7 +208,7 @@ Claudeの権限は制限せず、PRレビューを最後の砦とする。無料
 
 **トークンの更新**
 
-`claude setup-token` のトークンは有効期限1年で、無期限や自動更新はできない。期限の前に作り直し、`setup.sh` の「トークンだけ全リポジトリで差し替える」機能で一括更新する。
+`claude setup-token` のトークンは有効期限1年で、無期限や自動更新はできない。期限の前に作り直し、`setup.sh rotate-token` で全リポジトリを一括更新する。改善Issueの起票用トークン `DEVFLOW_ISSUE_TOKEN` も、作り直したら `setup.sh rotate-token --secret issue`（両方なら `--secret all`）で一括更新する。GitHubのシークレットは値を読み出せないので、発行した値は手元に控えておく。
 
 **新しいアプリの作成**
 
