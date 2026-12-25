@@ -40,12 +40,14 @@ flowchart TD
 | 呼び出し用ファイル | 各アプリの `.github/workflows` | 関係しそうなイベント（Issue、コメント、レビューなど）を広めに受け取り、`claude-devflow/workflow` を呼ぶだけ。反応するかどうかの判定は共通ワークフロー側で行う |
 | 設定ファイル | 各アプリの `.github/devflow.yml` | デフォルトブランチ名（`master`）、モデル、上限など。承認者は指定がなければリポジトリのオーナー |
 | `CLAUDE.md` | 各アプリのルート | プロジェクト固有部分（技術スタック、コマンド、規約）だけを書く。最初の要件定義でClaudeが書く。共通ルールは共通ワークフローから実行時にClaudeへ渡す（`--append-system-prompt-file`） |
-| GitHub App | 公式のClaude GitHub App | ワークフローへの書き込み権限も含めてそのまま使う。個人アカウントとorganization `claude-devflow` のそれぞれで、全リポジトリにインストールする |
-| 認証 | 各アプリと `template` のシークレット | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で発行、Maxの枠を使う）。アプリから `workflow` へ改善Issueを立てるためのトークン `DEVFLOW_ISSUE_TOKEN`（下記） |
+| GitHub App | 公式のClaude GitHub App（既定）、または自作のGitHub App | 公式のAppは、ワークフローへの書き込み権限も含めてそのまま使う。個人アカウントとorganization `claude-devflow` のそれぞれで、全リポジトリにインストールする。リポジトリごとに自作のAppへ切り替えられる（下記） |
+| 認証 | 各アプリと `template` のシークレット | `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で発行、Maxの枠を使う）。アプリから `workflow` へ改善Issueを立てるためのトークン `DEVFLOW_ISSUE_TOKEN`（下記）。自作のAppを使うときは変数 `DEVFLOW_APP_ID` とシークレット `DEVFLOW_APP_PRIVATE_KEY` |
 
 アプリのリポジトリは個人アカウントの無料プラン・非公開を前提にする（共通ワークフローとテンプレートは公開）。共通ワークフロー・テンプレート・動作確認用アプリはorganization `claude-devflow` に置く。アプリは原則、1アプリ＝1リポジトリ（モノレポ）で管理する。全体はすべて日本語で運用し、コメント、PRの説明、コミットメッセージ、`CLAUDE.md` も日本語にする。
 
 **改善Issueの起票用トークン**：アプリ側のClaudeはそのアプリのリポジトリ用の権限で動くため、`claude-devflow/workflow` にはそのままではIssueを立てられない可能性が高い。`workflow` へのIssue作成だけを許可したfine-grained PATを、各アプリにシークレットとして渡す。漏れてもできるのは公開リポジトリへのIssue作成だけなので、リスクは小さい。実際に必要かどうかは段階1の実装で検証する。
+
+**自作のGitHub App**：変数 `DEVFLOW_APP_ID` があるリポジトリでは、共通ワークフローが `actions/create-github-app-token` でトークンを発行し（`app-id` は `DEVFLOW_APP_ID`、`private-key` はシークレット `DEVFLOW_APP_PRIVATE_KEY`）、claude-code-action の `github_token` に渡す。トークンの対象は実行中のリポジトリだけに絞る。Claudeのコメント・PR・起票は自作のAppのbot（`<slug>[bot]`）になり、Claudeが起票したIssueの判定やレビューのスレッドの判定では、そのbotと `claude[bot]` の両方をClaudeとみなす（切り替え前のものも引き続き扱える）。`DEVFLOW_APP_ID` がないリポジトリでは、今までどおり公式のClaude GitHub Appを使う。呼び出し用ファイルは `DEVFLOW_APP_PRIVATE_KEY` を共通ワークフローに渡す（未登録なら空で渡り、公式のAppを使う）。`DEVFLOW_APP_ID` があるのに秘密鍵が渡らない（呼び出し用ファイルが古い、シークレットが未登録など）と、トークンの発行が失敗して全イベントの処理が止まる。黙って公式のAppに戻ると、botの判定が食い違って原因に気づきにくいため、あえて止める。自作のAppには、公式のAppと同じ権限（Contents・Issues・Pull requests・Workflowsの書き込みなど）を与えて、対象のリポジトリにインストールしておく。
 
 ## Issueのフロー
 
