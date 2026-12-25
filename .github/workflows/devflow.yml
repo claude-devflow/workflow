@@ -74,6 +74,7 @@ jobs:
         run: bash scripts/route.sh
         env:
           GH_TOKEN: ${{ github.token }}
+          HAS_CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
           DEVFLOW_BOT: ${{ steps.app_token.outputs.app-slug && format('{0}[bot]', steps.app_token.outputs.app-slug) || '' }}
 
   # Issue上の作業：モデルの判定（opus）、計画、実装
@@ -557,7 +558,7 @@ jobs:
           prompt: ${{ steps.flaky_prompt.outputs.text }}
           claude_args: ${{ env.ARGS_LIGHT }}
 
-  # Claudeのジョブが失敗したら承認者に知らせる（利用上限に達した場合など）
+  # Claudeのジョブが失敗したら承認者に知らせる（原因はログから見分けて案内する）
   notify:
     needs: [route, issue, pr, flaky]
     if: failure() && needs.route.result == 'success'
@@ -565,16 +566,17 @@ jobs:
     permissions:
       issues: write
       pull-requests: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       MENTION: ${{ needs.route.outputs.mention }}
       TARGETS: ${{ needs.route.outputs.issues }} ${{ needs.route.outputs.prs }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - run: |
-          body="$MENTION Claudeの実行が失敗しました。Maxの利用上限に達した可能性があります。上限が戻ったら、[ワークフローの実行]($RUN_URL) の「Re-run failed jobs」で再実行してください。
-
-          <!-- devflow:failure -->"
-          for n in $(jq -rn --argjson a "$(jq -cs 'add' <<<"$TARGETS")" '$a | unique | .[]'); do
-            gh issue comment "$n" -R "$GITHUB_REPOSITORY" --body "$body"
-          done
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.devflow_repo }}
+          ref: ${{ inputs.devflow_ref }}
+          sparse-checkout: scripts
+          persist-credentials: false
+      - run: bash scripts/notify.sh
