@@ -53,7 +53,8 @@ jobs:
       comment_id: ${{ steps.route.outputs.comment_id }}
       review_id: ${{ steps.route.outputs.review_id }}
     steps:
-      # 自作のGitHub Appのbot名を知るためだけに発行する
+      # 自作のGitHub Appのbot名を知るためと、PRをレビュー可能にするために発行する
+      # （github.token では、自作のAppが作ったPRやワークフローを変えるPRを Ready にできないことがある）
       - name: GitHub Appのトークン
         id: app_token
         if: vars.DEVFLOW_APP_ID != ''
@@ -63,7 +64,6 @@ jobs:
           private-key: ${{ secrets.DEVFLOW_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
-          permission-metadata: read
       - uses: actions/checkout@v4
         with:
           repository: ${{ inputs.devflow_repo }}
@@ -75,6 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HAS_CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          APP_TOKEN: ${{ steps.app_token.outputs.token }}
           DEVFLOW_BOT: ${{ steps.app_token.outputs.app-slug && format('{0}[bot]', steps.app_token.outputs.app-slug) || '' }}
 
   # Issue上の作業：モデルの判定（opus）、計画、実装
@@ -452,9 +453,17 @@ jobs:
           echo "has_findings=$(jq -r .has_findings <<<"$RESULT")" >> "$GITHUB_OUTPUT"
       - name: レビュー可能にする
         if: env.ACTION == 'self_review' && steps.review_result.outputs.has_findings == 'false'
+        # 自作のGitHub Appがあればそのトークンで行う（github.token では Ready にできないPRがある）
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token || github.token }}
         run: |
-          gh pr ready "$PR"
-          if [ -n "$REVIEWERS" ]; then gh pr edit "$PR" --add-reviewer "$REVIEWERS"; fi
+          if ! gh pr ready "$PR"; then
+            echo "::warning::PR #$PR をレビュー可能にできなかった。手で Ready for review にする"
+            exit 0
+          fi
+          if [ -n "$REVIEWERS" ]; then
+            gh pr edit "$PR" --add-reviewer "$REVIEWERS" || echo "::warning::PR #$PR にレビュアーを指定できなかった"
+          fi
 
       # [REVIEW REQUEST] で頼まれたレビュー：Opusがインラインコメントで返す。pushはしない
       - name: レビューのプロンプト
