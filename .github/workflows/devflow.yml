@@ -20,6 +20,9 @@ on:
       DEVFLOW_ISSUE_TOKEN:
         description: 共通ワークフローのリポジトリへ改善Issueを立てるためのfine-grained PAT
         required: false
+      DEVFLOW_APP_PRIVATE_KEY:
+        description: 自作のGitHub Appの秘密鍵。変数 DEVFLOW_APP_ID と組で使う（なければ公式のClaude GitHub App）
+        required: false
 
 jobs:
   # イベントを判定する。Claudeは起動しない
@@ -50,6 +53,17 @@ jobs:
       comment_id: ${{ steps.route.outputs.comment_id }}
       review_id: ${{ steps.route.outputs.review_id }}
     steps:
+      # 自作のGitHub Appのbot名を知るためだけに発行する
+      - name: GitHub Appのトークン
+        id: app_token
+        if: vars.DEVFLOW_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.DEVFLOW_APP_ID }}
+          private-key: ${{ secrets.DEVFLOW_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-metadata: read
       - uses: actions/checkout@v4
         with:
           repository: ${{ inputs.devflow_repo }}
@@ -60,6 +74,7 @@ jobs:
         run: bash scripts/route.sh
         env:
           GH_TOKEN: ${{ github.token }}
+          DEVFLOW_BOT: ${{ steps.app_token.outputs.app-slug && format('{0}[bot]', steps.app_token.outputs.app-slug) || '' }}
 
   # Issue上の作業：モデルの判定（opus）、計画、実装
   issue:
@@ -98,7 +113,19 @@ jobs:
           ref: ${{ inputs.devflow_ref }}
           path: .devflow-src
           persist-credentials: false
+      # 変数 DEVFLOW_APP_ID があれば自作のGitHub Appのトークンを使う（なければ公式のClaude GitHub App）
+      - name: GitHub Appのトークン
+        id: app_token
+        if: vars.DEVFLOW_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.DEVFLOW_APP_ID }}
+          private-key: ${{ secrets.DEVFLOW_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
       - name: 共通ワークフローの準備
+        env:
+          APP_SLUG: ${{ steps.app_token.outputs.app-slug }}
         run: |
           mv .devflow-src "$RUNNER_TEMP/devflow"
           bash "$RUNNER_TEMP/devflow/scripts/env.sh"
@@ -120,7 +147,8 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: claude
+          github_token: ${{ steps.app_token.outputs.token }}
+          allowed_bots: ${{ env.ALLOWED_BOTS }}
           additional_permissions: |
             actions: read
           prompt: ${{ steps.triage_prompt.outputs.text }}
@@ -176,7 +204,8 @@ jobs:
           DEVFLOW_ISSUE_TOKEN: ${{ secrets.DEVFLOW_ISSUE_TOKEN }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: claude
+          github_token: ${{ steps.app_token.outputs.token }}
+          allowed_bots: ${{ env.ALLOWED_BOTS }}
           additional_permissions: |
             actions: read
           prompt: ${{ steps.plan_prompt.outputs.text }}
@@ -199,7 +228,8 @@ jobs:
           DEVFLOW_ISSUE_TOKEN: ${{ secrets.DEVFLOW_ISSUE_TOKEN }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: claude
+          github_token: ${{ steps.app_token.outputs.token }}
+          allowed_bots: ${{ env.ALLOWED_BOTS }}
           additional_permissions: |
             actions: read
           prompt: ${{ steps.replan_prompt.outputs.text }}
@@ -268,7 +298,8 @@ jobs:
           DEVFLOW_ISSUE_TOKEN: ${{ secrets.DEVFLOW_ISSUE_TOKEN }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: claude
+          github_token: ${{ steps.app_token.outputs.token }}
+          allowed_bots: ${{ env.ALLOWED_BOTS }}
           additional_permissions: |
             actions: read
           prompt: ${{ steps.impl_prompt.outputs.text }}
@@ -321,7 +352,19 @@ jobs:
           ref: ${{ inputs.devflow_ref }}
           path: .devflow-src
           persist-credentials: false
+      # 変数 DEVFLOW_APP_ID があれば自作のGitHub Appのトークンを使う（なければ公式のClaude GitHub App）
+      - name: GitHub Appのトークン
+        id: app_token
+        if: vars.DEVFLOW_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.DEVFLOW_APP_ID }}
+          private-key: ${{ secrets.DEVFLOW_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
       - name: 共通ワークフローの準備
+        env:
+          APP_SLUG: ${{ steps.app_token.outputs.app-slug }}
         run: |
           mv .devflow-src "$RUNNER_TEMP/devflow"
           bash "$RUNNER_TEMP/devflow/scripts/env.sh"
@@ -342,7 +385,8 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: claude
+          github_token: ${{ steps.app_token.outputs.token }}
+          allowed_bots: ${{ env.ALLOWED_BOTS }}
           additional_permissions: |
             actions: read
           prompt: ${{ steps.summary_prompt.outputs.text }}
@@ -386,7 +430,8 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: claude
+          github_token: ${{ steps.app_token.outputs.token }}
+          allowed_bots: ${{ env.ALLOWED_BOTS }}
           additional_permissions: |
             actions: read
           prompt: ${{ steps.review_prompt.outputs.text }}
@@ -420,7 +465,8 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: claude
+          github_token: ${{ steps.app_token.outputs.token }}
+          allowed_bots: ${{ env.ALLOWED_BOTS }}
           additional_permissions: |
             actions: read
           prompt: ${{ steps.request_prompt.outputs.text }}
@@ -441,7 +487,8 @@ jobs:
           DEVFLOW_ISSUE_TOKEN: ${{ secrets.DEVFLOW_ISSUE_TOKEN }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: claude
+          github_token: ${{ steps.app_token.outputs.token }}
+          allowed_bots: ${{ env.ALLOWED_BOTS }}
           additional_permissions: |
             actions: read
           prompt: ${{ steps.work_prompt.outputs.text }}
@@ -474,7 +521,19 @@ jobs:
           ref: ${{ inputs.devflow_ref }}
           path: .devflow-src
           persist-credentials: false
+      # 変数 DEVFLOW_APP_ID があれば自作のGitHub Appのトークンを使う（なければ公式のClaude GitHub App）
+      - name: GitHub Appのトークン
+        id: app_token
+        if: vars.DEVFLOW_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.DEVFLOW_APP_ID }}
+          private-key: ${{ secrets.DEVFLOW_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
       - name: 共通ワークフローの準備
+        env:
+          APP_SLUG: ${{ steps.app_token.outputs.app-slug }}
         run: |
           mv .devflow-src "$RUNNER_TEMP/devflow"
           bash "$RUNNER_TEMP/devflow/scripts/env.sh"
@@ -491,7 +550,8 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: claude
+          github_token: ${{ steps.app_token.outputs.token }}
+          allowed_bots: ${{ env.ALLOWED_BOTS }}
           additional_permissions: |
             actions: read
           prompt: ${{ steps.flaky_prompt.outputs.text }}

@@ -5,7 +5,8 @@ set -euo pipefail
 
 REPO="$GITHUB_REPOSITORY"
 EVENT="$GITHUB_EVENT_PATH"
-BOT='claude[bot]'
+# Claudeのbot。自作のGitHub Appを使うリポジトリでは DEVFLOW_BOT にそのbotが入る（切り替え前の claude[bot] も認める）
+BOTS=$(jq -cn --arg b "${DEVFLOW_BOT:-}" '["claude[bot]"] + (if $b == "" then [] else [$b] end)')
 ACTIONS_BOT='github-actions[bot]'
 M_SELF_REVIEW='<!-- devflow:self-review -->'
 M_CI_FIX='<!-- devflow:ci-fix -->'
@@ -60,6 +61,7 @@ load_config() {
   REVIEWERS=$(jq -r 'join(",")' <<<"$APPROVERS")
 }
 
+is_bot() { jq -e --arg u "$1" 'any(.[]; . == $u)' <<<"$BOTS" >/dev/null; }
 is_approver() { jq -e --arg u "$1" 'any(.[]; . == $u)' <<<"$APPROVERS" >/dev/null; }
 
 # 先頭の空白・改行を除いた本文の種類（lgtm / memo / review / normal）
@@ -103,8 +105,8 @@ last_approver_activity() {
 
 # botが書いた、指定の目印を含むコメントの数（since より後のもの）
 count_markers() {
-  pr_comments "$1" | jq --arg m "$2" --arg since "${3:-}" --arg bot "$BOT" --arg ab "$ACTIONS_BOT" \
-    '[.[] | select((.user == $bot or .user == $ab) and (.body | contains($m)) and .at > $since)] | length'
+  pr_comments "$1" | jq --arg m "$2" --arg since "${3:-}" --argjson bots "$BOTS" --arg ab "$ACTIONS_BOT" \
+    '[.[] | select((.user as $u | any($bots[]; . == $u) or .user == $ab) and (.body | contains($m)) and .at > $since)] | length'
 }
 
 mark_ready() {
@@ -117,7 +119,7 @@ on_issue_opened() {
   local n author
   n=$(ev .issue.number)
   author=$(ev .issue.user.login)
-  if [ "$author" != "$BOT" ] && ! is_approver "$author"; then log "対象外の起票者: $author"; return; fi
+  if ! is_bot "$author" && ! is_approver "$author"; then log "対象外の起票者: $author"; return; fi
   if [ -n "$(open_deps "$(ev .issue.body)")" ]; then log "#$n は依存Issueのマージ待ち"; return; fi
   issue_action=plan
   issues=$(to_json "$n")
@@ -169,7 +171,7 @@ on_issue_comment() {
 replies_to_claude() {
   local id
   for id in $(gh api "repos/$REPO/pulls/$1/reviews/$2/comments" --jq '.[] | .in_reply_to_id // empty'); do
-    if [ "$(gh api "repos/$REPO/pulls/comments/$id" --jq .user.login)" = "$BOT" ]; then return 0; fi
+    if is_bot "$(gh api "repos/$REPO/pulls/comments/$id" --jq .user.login)"; then return 0; fi
   done
   return 1
 }
