@@ -29,7 +29,7 @@ line() { if [ -n "$2" ]; then echo "- $1: $2"; fi; }
     # gh は bot のログインを app/<slug> で返す。名前に claude を含む人間を拾わないよう厳密に照合する
     slug=${DEVFLOW_APP_SLUG:-}
     if [ "$author" = app/claude ] || [ "$author" = 'claude[bot]' ] ||
-      { [ -n "$slug" ] && { [ "$author" = "app/$slug" ] || [ "$author" = "$slug[bot]" ]; }; }; then
+      { [ -n "$slug" ] && { [ "$author" = "app/$slug" ] || [ "$author" = "${slug}[bot]" ]; }; }; then
       line "Issueの起票元" "Claude"
     else
       line "Issueの起票元" "承認者（$author）"
