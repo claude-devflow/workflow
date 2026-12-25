@@ -31,3 +31,5 @@ jobs:
       devflow_ref: main
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      # 自作のGitHub Appを使うとき（変数 DEVFLOW_APP_ID と組）。未登録なら公式のClaude GitHub Appを使う
+      DEVFLOW_APP_PRIVATE_KEY: ${{ secrets.DEVFLOW_APP_PRIVATE_KEY }}

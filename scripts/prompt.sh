@@ -26,11 +26,16 @@ line() { if [ -n "$2" ]; then echo "- $1: $2"; fi; }
   line "Issue" "${issue:+#$issue}"
   if [ -n "$issue" ]; then
     author=$(gh issue view "$issue" --json author -q .author.login)
-    case "$author" in
-      *claude*) line "Issueの起票元" "Claude" ;;
-      *) line "Issueの起票元" "承認者（$author）" ;;
-    esac
+    # gh は bot のログインを app/<slug> で返す。名前に claude を含む人間を拾わないよう厳密に照合する
+    slug=${DEVFLOW_APP_SLUG:-}
+    if [ "$author" = app/claude ] || [ "$author" = 'claude[bot]' ] ||
+      { [ -n "$slug" ] && { [ "$author" = "app/$slug" ] || [ "$author" = "${slug}[bot]" ]; }; }; then
+      line "Issueの起票元" "Claude"
+    else
+      line "Issueの起票元" "承認者（$author）"
+    fi
   fi
+  line "自作のGitHub Appのslug" "${DEVFLOW_APP_SLUG:-}"
   line "PR" "${PR:+#$PR}"
   line "きっかけのコメントID" "${COMMENT_ID:-}"
   line "きっかけのレビューID" "${REVIEW_ID:-}"
