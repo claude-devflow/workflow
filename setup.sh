@@ -6,8 +6,10 @@
 #     シークレットを登録し（登録済みならそのまま）、呼び出し用ファイルをテンプレートの最新に合わせる。
 #     呼び出し用ファイルに差分があれば、ブランチ devflow-setup でPRを出す。
 #     --ref は呼び出す共通ワークフローのバージョン（既定 v1。sandbox では main）
-#   setup.sh rotate-token [<owner> ...]
-#     CLAUDE_CODE_OAUTH_TOKEN だけを、フローを導入済みの全リポジトリで差し替える。
+#   setup.sh rotate-token [--secret <claude|issue|all>] [<owner> ...]
+#     トークンを、フローを導入済みの全リポジトリで差し替える。
+#     --secret は claude（CLAUDE_CODE_OAUTH_TOKEN）、issue（DEVFLOW_ISSUE_TOKEN。claude-devflow/workflow は除く）、all（両方）。
+#     省略すると端末で選ぶ（端末がなければ claude）
 #     owner の既定は、ログイン中のアカウントと claude-devflow
 #
 # トークンは環境変数 CLAUDE_CODE_OAUTH_TOKEN / DEVFLOW_ISSUE_TOKEN で渡すか、実行中に入力する。
@@ -89,15 +91,47 @@ install() {
 }
 
 rotate_token() {
-  local owners=("$@") owner repo
+  local which='' owners=() names=() owner repo name choice
+  if [ "${1:-}" = --secret ]; then
+    which=${2:?--secret の値が必要（claude / issue / all）}
+    shift 2
+  elif { : </dev/tty; } 2>/dev/null; then
+    # 指定がなく端末があれば選ばせる（Enter だけなら従来どおり claude）
+    {
+      echo "差し替えるトークンを選んでください:"
+      echo "  1) CLAUDE_CODE_OAUTH_TOKEN（既定）"
+      echo "  2) DEVFLOW_ISSUE_TOKEN"
+      echo "  3) 両方"
+    } >&2
+    read -rp "番号 [1]: " choice </dev/tty
+    case "${choice:-1}" in
+      1) which=claude ;;
+      2) which=issue ;;
+      3) which=all ;;
+      *) die "1〜3 で選んでください: $choice" ;;
+    esac
+  else
+    which=claude
+  fi
+  case "$which" in
+    claude) names=(CLAUDE_CODE_OAUTH_TOKEN) ;;
+    issue) names=(DEVFLOW_ISSUE_TOKEN) ;;
+    all) names=(CLAUDE_CODE_OAUTH_TOKEN DEVFLOW_ISSUE_TOKEN) ;;
+    *) die "--secret は claude / issue / all のいずれか: $which" ;;
+  esac
+  owners=("$@")
   if [ ${#owners[@]} -eq 0 ]; then owners=("$(gh api user --jq .login)" "$DEVFLOW_ORG"); fi
-  ask_secret CLAUDE_CODE_OAUTH_TOKEN
+  for name in "${names[@]}"; do ask_secret "$name"; done
   for owner in "${owners[@]}"; do
     for repo in $(gh repo list "$owner" --limit 1000 --no-archived --json nameWithOwner --jq '.[].nameWithOwner'); do
       if gh api "repos/$repo/contents/$CALLER" -H 'Accept: application/vnd.github.raw' 2>/dev/null |
         grep -q "$WORKFLOW_REPO/.github/workflows/devflow.yml"; then
-        gh secret set CLAUDE_CODE_OAUTH_TOKEN -R "$repo" --body "$CLAUDE_CODE_OAUTH_TOKEN"
-        log "$repo: 差し替えました"
+        for name in "${names[@]}"; do
+          # 共通ワークフローのリポジトリには、改善Issueの起票用トークンは要らない（install と同じ）
+          if [ "$name" = DEVFLOW_ISSUE_TOKEN ] && [ "$repo" = "$WORKFLOW_REPO" ]; then continue; fi
+          gh secret set "$name" -R "$repo" --body "${!name}"
+          log "$repo: $name を差し替えました"
+        done
       fi
     done
   done
@@ -115,5 +149,5 @@ case "$cmd" in
     install "$repo" "$ref"
     ;;
   rotate-token) rotate_token "$@" ;;
-  *) sed -n '2,14p' "$0" 2>/dev/null || true; die "サブコマンドを指定してください（install / rotate-token）" ;;
+  *) sed -n '2,16p' "$0" 2>/dev/null || true; die "サブコマンドを指定してください（install / rotate-token）" ;;
 esac
